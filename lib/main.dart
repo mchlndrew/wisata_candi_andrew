@@ -45,17 +45,17 @@ class MyApp extends StatelessWidget {
       // home: DetailScreen(candi: candiList[0]),
       // home: const ProfileScreen(),
       // home : SignInScreen(),
-      home: SignUpScreen(),
+      // home: SignUpScreen(),
       // home: const SearchScreen(),
       // home: HomeScreen(),
       // home : MainScreen(),
       // initialRoute: '/',
-      // routes: {
-      //   '/': (context) => const MainScreen(),
-      //   '/homescreen': (context) => const HomeScreen(),
-      //   '/signin': (context) => SignInScreen(),
-      //   '/signup': (context) => const SignUpScreen(),
-      // },
+      routes: {
+        '/': (context) => const MainScreen(),
+        '/homescreen': (context) => const HomeScreen(),
+        '/signin': (context) => SignInScreen(),
+        '/signup': (context) => const SignUpScreen(),
+      },
     );
   }
 }

@@ -1,5 +1,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:encrypt/encrypt.dart' as encrypt;
+import 'package:logger/logger.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -15,8 +18,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   String _errorText = '';
   bool _obscurePassword = true;
+  bool _isSaving = false;
+  final Logger _logger = Logger();
 
-  void _signUp() {
+  Future<void> _signUp() async {
     String name = _nameController.text.trim();
     String username = _usernameController.text.trim();
     String password = _passwordController.text.trim();
@@ -41,12 +46,42 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     setState(() {
       _errorText = '';
+      _isSaving = true;
     });
 
-    print('*** Sign up berhasil!');
-    print('Nama: $name');
-    print('Nama Pengguna: $username');
-    print('Password: $password');
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = encrypt.Key.fromSecureRandom(32);
+      final iv = encrypt.IV.fromSecureRandom(16);
+      final encrypter = encrypt.Encrypter(encrypt.AES(key));
+
+      await prefs.setString(
+        'username',
+        encrypter.encrypt(username, iv: iv).base64,
+      );
+      await prefs.setString(
+        'password',
+        encrypter.encrypt(password, iv: iv).base64,
+      );
+      await prefs.setString('name', encrypter.encrypt(name, iv: iv).base64);
+      await prefs.setString('key', key.base64);
+      await prefs.setString('iv', iv.base64);
+      _logger.i('Credentials encrypted and saved');
+
+      if (!mounted) return;
+      Navigator.pop(context);
+    } catch (error, stackTrace) {
+      _logger.e(
+        'Could not save credentials',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        setState(() => _errorText = 'Pendaftaran gagal. Silakan coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   @override
@@ -109,8 +144,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                   const SizedBox(height: 20),
                   ElevatedButton(
-                    onPressed: _signUp,
-                    child: const Text('Sign Up'),
+                    onPressed: _isSaving ? null : _signUp,
+                    child: Text(_isSaving ? 'Menyimpan...' : 'Sign Up'),
                   ),
                   const SizedBox(height: 10),
                   RichText(

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:encrypt/encrypt.dart' as encrypt;
+import 'package:logger/logger.dart';
 import 'package:wisata_candi_drewww/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,13 +19,11 @@ class _SignInScreenState extends State<SignInScreen> {
   final TextEditingController _passwordController = TextEditingController();
 
   String _errorText = '';
-  bool _isSignedIn = false;
   bool _obscurePassword = true;
+  bool _isSigningIn = false;
+  final Logger _logger = Logger();
 
   void _signIn() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final String savedUsername = prefs.getString('username') ?? '';
-    final String savedPassword = prefs.getString('password') ?? '';
     final String enteredUsername = _usernameController.text.trim();
     final String enteredPassword = _passwordController.text.trim();
 
@@ -34,33 +34,69 @@ class _SignInScreenState extends State<SignInScreen> {
       return;
     }
 
-    if (savedUsername.isEmpty || savedPassword.isEmpty) {
-      setState(() {
-        _errorText =
-            'Pengguna belum terdaftar. Silakan daftar terlebih dahulu.';
-      });
-      return;
-    }
+    setState(() {
+      _errorText = '';
+      _isSigningIn = true;
+    });
 
-    if (enteredUsername == savedUsername && enteredPassword == savedPassword) {
-      setState(() {
-        _errorText = '';
-        _isSignedIn = true;
-      });
-      await prefs.setBool('isSignedIn', true);
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final encryptedUsername = prefs.getString('username');
+      final encryptedPassword = prefs.getString('password');
+      final keyString = prefs.getString('key');
+      final ivString = prefs.getString('iv');
 
-      if (!mounted) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        Navigator.of(context).popUntil((route) => route.isFirst);
-      });
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        Navigator.pushReplacementNamed(context, '/');
-      });
-    } else {
-      setState(() {
-        _errorText = 'Nama pengguna atau kata sandi salah.';
-      });
+      if (encryptedUsername == null ||
+          encryptedPassword == null ||
+          keyString == null ||
+          ivString == null) {
+        if (!mounted) return;
+        setState(
+          () => _errorText =
+              'Pengguna belum terdaftar. Silakan daftar terlebih dahulu.',
+        );
+        return;
+      }
+
+      final encrypter = encrypt.Encrypter(
+        encrypt.AES(encrypt.Key.fromBase64(keyString)),
+      );
+      final iv = encrypt.IV.fromBase64(ivString);
+      final savedUsername = encrypter.decrypt64(encryptedUsername, iv: iv);
+      final savedPassword = encrypter.decrypt64(encryptedPassword, iv: iv);
+
+      if (enteredUsername == savedUsername &&
+          enteredPassword == savedPassword) {
+        await prefs.setBool('isSignedIn', true);
+        if (!mounted) return;
+        _logger.i('Sign in succeeded');
+        Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+      } else {
+        if (!mounted) return;
+        setState(() => _errorText = 'Nama pengguna atau kata sandi salah.');
+      }
+    } catch (error, stackTrace) {
+      _logger.e(
+        'Could not verify credentials',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        setState(
+          () => _errorText =
+              'Data akun tidak dapat dibaca. Silakan daftar ulang.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSigningIn = false);
     }
+  }
+
+  @override
+  void dispose() {
+    _usernameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   @override
@@ -111,7 +147,10 @@ class _SignInScreenState extends State<SignInScreen> {
               ),
               //TODO 7. Pasang ElevatedButton Sign In
               SizedBox(height: 20),
-              ElevatedButton(onPressed: () {}, child: const Text('Sign In')),
+              ElevatedButton(
+                onPressed: _isSigningIn ? null : _signIn,
+                child: Text(_isSigningIn ? 'Memeriksa...' : 'Sign In'),
+              ),
               //TODO 8. Pasang TextButton Sign Up
               SizedBox(height: 10),
               RichText(
@@ -130,8 +169,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       ),
                       recognizer: TapGestureRecognizer()
                         ..onTap = () {
-                          // Aksi ketika teks "Daftar di sini" diklik
-                          // Contoh: Navigator.push(...)
+                          Navigator.pushNamed(context, '/signup');
                         },
                     ),
                   ],
