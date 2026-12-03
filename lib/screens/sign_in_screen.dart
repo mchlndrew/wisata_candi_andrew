@@ -23,6 +23,34 @@ class _SignInScreenState extends State<SignInScreen> {
   bool _isSigningIn = false;
   final Logger _logger = Logger();
 
+  Future<Map<String, String>> _retrieveAndDecryptDataFromPrefs(
+    SharedPreferences prefs,
+  ) async {
+    final encryptedUsername = prefs.getString('username');
+    final encryptedPassword = prefs.getString('password');
+    final keyString = prefs.getString('key');
+    final ivString = prefs.getString('iv');
+    if (encryptedUsername == null ||
+        encryptedPassword == null ||
+        keyString == null ||
+        ivString == null ||
+        encryptedUsername.isEmpty ||
+        encryptedPassword.isEmpty ||
+        keyString.isEmpty ||
+        ivString.isEmpty) {
+      return {};
+    }
+
+    final encrypter = encrypt.Encrypter(
+      encrypt.AES(encrypt.Key.fromBase64(keyString)),
+    );
+    final iv = encrypt.IV.fromBase64(ivString);
+    return {
+      'username': encrypter.decrypt64(encryptedUsername, iv: iv),
+      'password': encrypter.decrypt64(encryptedPassword, iv: iv),
+    };
+  }
+
   void _signIn() async {
     final String enteredUsername = _usernameController.text.trim();
     final String enteredPassword = _passwordController.text.trim();
@@ -41,15 +69,8 @@ class _SignInScreenState extends State<SignInScreen> {
 
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final encryptedUsername = prefs.getString('username');
-      final encryptedPassword = prefs.getString('password');
-      final keyString = prefs.getString('key');
-      final ivString = prefs.getString('iv');
-
-      if (encryptedUsername == null ||
-          encryptedPassword == null ||
-          keyString == null ||
-          ivString == null) {
+      final data = await _retrieveAndDecryptDataFromPrefs(prefs);
+      if (data.isEmpty) {
         if (!mounted) return;
         setState(
           () => _errorText =
@@ -58,12 +79,8 @@ class _SignInScreenState extends State<SignInScreen> {
         return;
       }
 
-      final encrypter = encrypt.Encrypter(
-        encrypt.AES(encrypt.Key.fromBase64(keyString)),
-      );
-      final iv = encrypt.IV.fromBase64(ivString);
-      final savedUsername = encrypter.decrypt64(encryptedUsername, iv: iv);
-      final savedPassword = encrypter.decrypt64(encryptedPassword, iv: iv);
+      final savedUsername = data['username'];
+      final savedPassword = data['password'];
 
       if (enteredUsername == savedUsername &&
           enteredPassword == savedPassword) {

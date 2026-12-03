@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:wisata_candi_drewww/widgets/profile_info_item.dart';
 import 'package:provider/provider.dart';
 import 'package:wisata_candi_drewww/providers/favorite_provider.dart';
@@ -28,15 +29,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _loadUserData() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final bool signedIn = prefs.getBool('isSignedIn') ?? false;
-    final String savedUsername = prefs.getString('username') ?? '';
-    final String savedFullName = prefs.getString('fulname') ?? '';
+    final data = await _retrieveAndDecryptDataFromPrefs(prefs);
+    final String savedUsername = data['username'] ?? '';
+    final String savedFullName = data['name'] ?? '';
 
     if (!mounted) return;
     setState(() {
       isSignedIn = signedIn;
       userName = signedIn ? savedUsername : '';
       fullName = signedIn ? savedFullName : '';
+      favoriteCandiCount = context.read<FavoriteProvider>().count;
     });
+  }
+
+  Future<Map<String, String>> _retrieveAndDecryptDataFromPrefs(
+    SharedPreferences prefs,
+  ) async {
+    final keyString = prefs.getString('key');
+    final ivString = prefs.getString('iv');
+    final encryptedName = prefs.getString('name');
+    final encryptedUsername = prefs.getString('username');
+
+    if (keyString == null ||
+        ivString == null ||
+        encryptedName == null ||
+        encryptedUsername == null ||
+        keyString.isEmpty ||
+        ivString.isEmpty ||
+        encryptedName.isEmpty ||
+        encryptedUsername.isEmpty) {
+      return {};
+    }
+
+    try {
+      final encrypter = encrypt.Encrypter(
+        encrypt.AES(encrypt.Key.fromBase64(keyString)),
+      );
+      final iv = encrypt.IV.fromBase64(ivString);
+      return {
+        'name': encrypter.decrypt64(encryptedName, iv: iv),
+        'username': encrypter.decrypt64(encryptedUsername, iv: iv),
+      };
+    } catch (_) {
+      return {};
+    }
   }
 
   // TODO: 5. Implementasi fungsi signIn
@@ -51,6 +87,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> signOut() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setBool('isSignedIn', false);
+    await prefs.setString('name', '');
+    await prefs.setString('username', '');
+    await prefs.setString('password', '');
+    context.read<AuthProvider>().signOut();
 
     if (!mounted) return;
     setState(() {
@@ -82,10 +122,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: const Text('Batal'),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
+                final updatedName = controller.text.trim();
+                if (updatedName.isEmpty) return;
+                final prefs = await SharedPreferences.getInstance();
+                final keyString = prefs.getString('key');
+                final ivString = prefs.getString('iv');
+                if (keyString == null ||
+                    ivString == null ||
+                    keyString.isEmpty ||
+                    ivString.isEmpty)
+                  return;
+                final encrypter = encrypt.Encrypter(
+                  encrypt.AES(encrypt.Key.fromBase64(keyString)),
+                );
+                final iv = encrypt.IV.fromBase64(ivString);
+                await prefs.setString(
+                  'name',
+                  encrypter.encrypt(updatedName, iv: iv).base64,
+                );
                 setState(() {
-                  fullName = controller.text;
+                  fullName = updatedName;
                 });
+                if (!mounted) return;
                 Navigator.pop(context);
               },
               child: const Text('Simpan'),
@@ -189,9 +248,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 4),
                 Divider(color: Colors.deepPurple[100]),
                 const SizedBox(height: 20),
-                auth.isSignedIn
+                (isSignedIn || auth.isSignedIn)
                     ? TextButton(
-                        onPressed: () => context.read<AuthProvider>().signOut(),
+                        onPressed: signOut,
                         child: const Text('Sign Out'),
                       )
                     : TextButton(
