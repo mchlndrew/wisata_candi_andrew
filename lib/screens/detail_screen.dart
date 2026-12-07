@@ -5,7 +5,6 @@ import 'package:wisata_candi_drewww/models/candi.dart';
 import 'package:wisata_candi_drewww/providers/favorite_provider.dart';
 import 'package:wisata_candi_drewww/screens/profile_screen.dart';
 
-
 class DetailScreen extends StatelessWidget {
   final Candi candi;
 
@@ -13,9 +12,7 @@ class DetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isFav = context
-      .watch<FavoriteProvider>()
-      .isFavorite(candi.name);
+    final isFav = context.watch<FavoriteProvider>().isFavorite(candi.name);
     return Scaffold(
       body: SingleChildScrollView(
         child: Column(
@@ -24,35 +21,38 @@ class DetailScreen extends StatelessWidget {
             Stack(
               children: [
                 // Gambar Utama
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: GestureDetector(
-                      onTap: () {
-                        showDialog<void>(
-                          context: context,
-                          builder: (context) {
-                            return Dialog(
-                              backgroundColor: Colors.transparent,
-                              child: InteractiveViewer(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Image.asset(
-                                    candi.imageAsset,
-                                    fit: BoxFit.contain,
+                Hero(
+                  tag: candi.imageAsset,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: GestureDetector(
+                        onTap: () {
+                          showDialog<void>(
+                            context: context,
+                            builder: (context) {
+                              return Dialog(
+                                backgroundColor: Colors.transparent,
+                                child: InteractiveViewer(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(16),
+                                    child: Image.asset(
+                                      candi.imageAsset,
+                                      fit: BoxFit.contain,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                      child: Image.asset(
-                        candi.imageAsset,
-                        width: double.infinity,
-                        height: 300,
-                        fit: BoxFit.cover,
+                              );
+                            },
+                          );
+                        },
+                        child: Image.asset(
+                          candi.imageAsset,
+                          width: double.infinity,
+                          height: 300,
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ),
                   ),
@@ -264,13 +264,11 @@ class DetailScreen extends StatelessWidget {
         onPressed: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const ProfileScreen()),
+            MaterialPageRoute(builder: (_) => const ProfileScreen()),
           );
         },
         child: const Icon(Icons.person),
       ),
-
     );
   }
 }

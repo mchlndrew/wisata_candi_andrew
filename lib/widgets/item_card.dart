@@ -34,14 +34,18 @@ class ItemCard extends StatelessWidget {
           // TODO 3. Buat Image sebagai anak dari column 
           Expanded(
             // TODO 7. Implementasi Hero Animation
-            child:ClipRRect(
-              borderRadius: BorderRadius.circular(15),
-              child: Image.asset(
+            child:Hero(
+              tag: candi.imageAsset, 
+              child:ClipRRect(
+                borderRadius: BorderRadius.circular(15),
+                child: Image.asset(
                   candi.imageAsset,
                   width: double.infinity,
                   fit: BoxFit.cover,
-                )
+                ),
+              ),
             ),
+            
           ),
             // TODO 4. Buat Text sebagai anak dari column
           Padding(
